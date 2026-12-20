@@ -21,7 +21,6 @@
       --text: #0f172a;
       --muted: #64748b;
       --danger: #dc2626;
-      --success: #16a34a;
       --warn-bg: #fffbeb;
       --warn-border: #fde68a;
     }
@@ -42,18 +41,9 @@
       padding: 16px;
     }
 
-    header {
-      margin-bottom: 16px;
-    }
-    header h1 {
-      margin: 0 0 4px;
-      font-size: 1.4rem;
-    }
-    header p {
-      margin: 0;
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
+    header { margin-bottom: 16px; }
+    header h1 { margin: 0 0 4px; font-size: 1.4rem; }
+    header p { margin: 0; font-size: 0.9rem; color: var(--muted); }
 
     .notice {
       background: var(--warn-bg);
@@ -200,9 +190,7 @@
     .ws-title { margin: 0; font-size: 1.3rem; }
     .ws-meta { font-size: 0.85rem; color: #334155; }
 
-    .ws-section {
-      margin-bottom: 24px;
-    }
+    .ws-section { margin-bottom: 24px; }
     .ws-section-title {
       font-size: 1.02rem;
       font-weight: 700;
@@ -290,17 +278,25 @@
       border-collapse: collapse;
       font-size: 0.88rem;
     }
+    .trigger-table tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
     .trigger-table th, .trigger-table td {
       border: 1px solid #94a3b8;
       padding: 10px;
       vertical-align: top;
     }
-    .trigger-table th {
-      background: #f8fafc;
-      text-align: left;
-    }
+    .trigger-table th { background: #f8fafc; text-align: left; }
     .trigger-table td:first-child { width: 42%; font-weight: 600; }
-    .trigger-table td:last-child { height: 64px; }
+    .trigger-table td:last-child { height: 84px; }
+
+    .empty-box {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
 
     .answer-box {
       margin-top: 8px;
@@ -338,8 +334,8 @@
 
     <div class="notice no-print">
       <strong>⚠️ 무료 API & 데이터 안내:</strong>
-      입력한 API 키는 <strong>이 기기 브라우저에만 저장</strong>되며 외부로 공개되지 않아요.
-      선택한 PDF 페이지는 분석을 위해 <strong>Google Gemini API 서버로 전송</strong>되며, 무료 티어는 일일/분당 호출 제한이 있고 입력 데이터가 모델 개선에 사용될 수 있어요.
+      입력한 API 키는 <strong>이 기기 브라우저(localStorage)에만 저장</strong>되며 코드나 외부에 공개되지 않아요.
+      선택한 PDF 페이지는 분석을 위해 <strong>Google Gemini API 서버로 전송</strong>되며, 무료 티어는 분당·일일 호출 제한이 있고 입력 데이터가 모델 개선에 활용될 수 있으므로 개인정보가 없는 교재 페이지만 사용해 주세요.
     </div>
 
     <!-- 1. API 설정 -->
@@ -355,11 +351,10 @@
         <button id="clearKeyBtn" class="btn btn-danger" type="button">삭제</button>
       </div>
 
-      <label for="modelSelect">사용 모델 (한도 초과 시 변경)</label>
+      <label for="modelSelect">사용 모델 (무료 한도 초과 시 변경)</label>
       <select id="modelSelect">
-        <option value="gemini-2.5-flash" selected>gemini-2.5-flash (추천 · 정확도/속도 균형)</option>
+        <option value="gemini-2.5-flash">gemini-2.5-flash (추천 · 정확도/속도 균형)</option>
         <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (빠름 · 무료 한도 넉넉)</option>
-        <option value="gemini-2.0-flash">gemini-2.0-flash (대체 모델)</option>
       </select>
     </section>
 
@@ -386,7 +381,7 @@
 
     <!-- 3. 회독 수준 선택 -->
     <section class="panel no-print">
-      <h2>3. 기본 힌트 수준 (생성 후에도 전환 가능)</h2>
+      <h2>3. 기본 힌트 수준 (생성 후 API 재호출 없이 전환 가능)</h2>
       <div class="stage-grid" id="stageSelector">
         <button type="button" class="stage-btn active" data-stage="1">
           <strong>1회독 (가이드)</strong>
@@ -411,12 +406,15 @@
     <!-- 결과 학습지 -->
     <section id="resultSection">
       <div class="toolbar no-print">
-        <button type="button" class="btn btn-outline stage-switch" data-stage="1">1회독</button>
+        <button type="button" class="btn btn-outline stage-switch active" data-stage="1">1회독</button>
         <button type="button" class="btn btn-outline stage-switch" data-stage="2">2회독</button>
         <button type="button" class="btn btn-outline stage-switch" data-stage="3">3회독</button>
         <button type="button" id="toggleAnswerBtn" class="btn btn-outline">정답 가이드 보기</button>
         <button type="button" id="printBtn" class="btn btn-primary" style="width:auto; padding:8px 14px; font-size:0.88rem;">
           🖨️ 인쇄 / PDF 저장
+        </button>
+        <button type="button" id="clearResultBtn" class="btn btn-danger" style="padding:8px 10px; font-size:0.82rem;">
+          초기화
         </button>
       </div>
 
@@ -425,11 +423,15 @@
   </div>
 
   <script>
-    // PDF.js 워커 설정
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-    const STORAGE_KEY = "math_review_gemini_api_key";
+    const KEYS = {
+      API: "math_review_gemini_api_key",
+      MODEL: "math_review_gemini_model",
+      CACHE: "math_review_last_worksheet"
+    };
+
     let loadedPdf = null;
     let currentStage = 1;
     let lastData = null;
@@ -451,12 +453,18 @@
       resultSection: document.getElementById("resultSection"),
       worksheet: document.getElementById("worksheet"),
       toggleAnswerBtn: document.getElementById("toggleAnswerBtn"),
-      printBtn: document.getElementById("printBtn")
+      printBtn: document.getElementById("printBtn"),
+      clearResultBtn: document.getElementById("clearResultBtn")
     };
 
-    // 1. API 키 로컬 저장/불러오기
+    function setStatus(msg, isError = false) {
+      el.statusText.textContent = msg;
+      el.statusText.className = isError ? "status error" : "status";
+    }
+
+    // 1. API 키 및 모델 설정 로컬 저장/복구
     function refreshKeyUI() {
-      const saved = localStorage.getItem(STORAGE_KEY) || "";
+      const saved = localStorage.getItem(KEYS.API) || "";
       el.apiKey.value = saved;
       if (saved) {
         el.keyStatus.textContent = "로컬 저장됨";
@@ -468,21 +476,29 @@
     }
     refreshKeyUI();
 
+    const savedModel = localStorage.getItem(KEYS.MODEL);
+    if (savedModel && [...el.modelSelect.options].some(o => o.value === savedModel)) {
+      el.modelSelect.value = savedModel;
+    }
+    el.modelSelect.addEventListener("change", () => {
+      localStorage.setItem(KEYS.MODEL, el.modelSelect.value);
+    });
+
     el.saveKeyBtn.addEventListener("click", () => {
       const key = el.apiKey.value.trim();
       if (!key) return setStatus("API 키를 먼저 입력해 주세요.", true);
-      localStorage.setItem(STORAGE_KEY, key);
+      localStorage.setItem(KEYS.API, key);
       refreshKeyUI();
-      setStatus("API 키가 이 브라우저에만 안전하게 저장됐어요.", false);
+      setStatus("API 키가 이 브라우저에만 안전하게 저장됐어요.");
     });
 
     el.clearKeyBtn.addEventListener("click", () => {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(KEYS.API);
       refreshKeyUI();
-      setStatus("저장된 API 키를 삭제했어요.", false);
+      setStatus("저장된 API 키를 삭제했어요.");
     });
 
-    // 2. 회독 선택 UI
+    // 2. 회독 전환 & 정답 토글 & 초기화
     function setStage(stage) {
       currentStage = Number(stage);
       document.querySelectorAll(".stage-btn, .stage-switch").forEach(btn => {
@@ -504,10 +520,14 @@
 
     el.printBtn.addEventListener("click", () => window.print());
 
-    function setStatus(msg, isError = false) {
-      el.statusText.textContent = msg;
-      el.statusText.className = isError ? "status error" : "status";
-    }
+    el.clearResultBtn.addEventListener("click", () => {
+      lastData = null;
+      lastRangeText = "";
+      localStorage.removeItem(KEYS.CACHE);
+      el.worksheet.innerHTML = "";
+      el.resultSection.style.display = "none";
+      setStatus("저장된 학습지를 초기화했어요.");
+    });
 
     // 3. PDF 파일 로드
     el.pdfFile.addEventListener("change", async (e) => {
@@ -529,19 +549,30 @@
       }
     });
 
-    // 4. 선택 페이지를 JPEG Base64 이미지로 변환
+    // 4. 선택 페이지를 JPEG Base64 이미지로 변환 (폭 제한 + 메모리 해제)
     async function renderPagesToImages(start, end) {
       const images = [];
+      const MAX_WIDTH = 1400;
+
       for (let p = start; p <= end; p++) {
         setStatus(`PDF 페이지 이미지 변환 중... (${p - start + 1}/${end - start + 1})`);
         const page = await loadedPdf.getPage(p);
-        const viewport = page.getViewport({ scale: 1.5 });
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.min(1.5, MAX_WIDTH / baseViewport.width);
+        const viewport = page.getViewport({ scale });
+
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d");
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+
         await page.render({ canvasContext: ctx, viewport }).promise;
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+
+        // 모바일 메모리 즉시 해제
+        canvas.width = 0;
+        canvas.height = 0;
+
         images.push({
           inline_data: {
             mime_type: "image/jpeg",
@@ -552,53 +583,79 @@
       return images;
     }
 
-    // 5. Gemini API 호출
+    // 5. Gemini API 호출 (Structured Output 스키마 적용)
+    const RESPONSE_SCHEMA = {
+      type: "OBJECT",
+      properties: {
+        unit_title: { type: "STRING" },
+        concepts: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              condition_count: { type: "INTEGER" },
+              hint: { type: "STRING" },
+              answer: { type: "STRING" }
+            },
+            required: ["title", "condition_count", "hint", "answer"]
+          }
+        },
+        formulas: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              name: { type: "STRING" },
+              first_step_hint: { type: "STRING" },
+              common_trap: { type: "STRING" },
+              answer: { type: "STRING" }
+            },
+            required: ["name", "first_step_hint", "common_trap", "answer"]
+          }
+        },
+        graphs: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              checks: { type: "ARRAY", items: { type: "STRING" } },
+              hint: { type: "STRING" },
+              answer: { type: "STRING" }
+            },
+            required: ["title", "checks", "hint", "answer"]
+          }
+        },
+        triggers: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              cue: { type: "STRING" },
+              hint: { type: "STRING" },
+              answer: { type: "STRING" }
+            },
+            required: ["cue", "hint", "answer"]
+          }
+        }
+      },
+      required: ["unit_title", "concepts", "formulas", "graphs", "triggers"]
+    };
+
     async function analyzeWithGemini(apiKey, model, imageParts) {
       const prompt = `
 당신은 한국 고등학교/수능 수학 전문 교사입니다.
-첨부된 수학 교재 페이지 이미지를 분석하여 학생이 '반백지 복습'을 할 수 있는 구조화된 JSON을 만드세요.
+첨부된 수학 교재 페이지 이미지를 분석해 학생이 '반백지 복습'을 할 수 있는 구조화된 데이터를 만드세요.
 
-[출력 규칙]
-1. 반드시 순수 JSON만 출력하세요.
-2. 수식은 KaTeX가 인식할 수 있게 인라인 $...$ 형식을 사용하고, JSON 문자열 안의 역슬래시는 반드시 이중 이스케이프(\\\\frac, \\\\sqrt 등) 하세요.
-3. 교재에 실제로 등장하는 내용만 추출하고, 해당 블록에 맞는 내용이 없으면 빈 배열 []로 두세요.
-4. 각 항목은 학생이 스스로 채워야 하므로 hint에는 답을 다 적지 말고 '떠올릴 단서'만 적고, answer에는 채점용 핵심 정답을 간결히 적으세요.
-
-[JSON 스키마]
-{
-  "unit_title": "단원명 또는 핵심 주제",
-  "concepts": [
-    {
-      "title": "개념 또는 성질 소제목",
-      "condition_count": 2,
-      "hint": "1회독용 단서 (예: 밑과 진수의 범위 조건 확인)",
-      "answer": "정답 요약 (정의 및 필수 조건)"
-    }
-  ],
-  "formulas": [
-    {
-      "name": "공식 또는 정리 이름",
-      "first_step_hint": "1회독용 유도 시작 1줄 또는 핵심 변형 힌트",
-      "common_trap": "자주 틀리는 예외/주의점 힌트",
-      "answer": "최종 공식 및 핵심 유도 과정 요약"
-    }
-  ],
-  "graphs": [
-    {
-      "title": "그려야 할 함수/도형 이름 (예: $y=a^x$ 개형 비교)",
-      "checks": ["점근선", "정점(항상 지나는 점)", "증가/감소 조건"],
-      "hint": "1회독용 그래프 핵심 힌트",
-      "answer": "그래프 특징 정답 요약"
-    }
-  ],
-  "triggers": [
-    {
-      "cue": "교재·문제 속 핵심 문구/조건 (예: 모든 실수 $x$에 대해 이차부등식이 항상 성립)",
-      "hint": "1회독용 첫 줄 발상 힌트",
-      "answer": "바로 떠올려야 할 첫 줄 접근법"
-    }
-  ]
-}
+[작성 규칙]
+1. 수식은 KaTeX가 인식할 수 있게 인라인 $...$ 형식으로 작성하세요. (예: $y = a^x$, $\\frac{b}{a}$)
+2. 교재 페이지에 실제로 등장하는 내용만 추출하고, 해당 블록에 맞는 내용이 없으면 빈 배열 []로 두세요.
+3. hint에는 정답을 그대로 적지 말고 스스로 떠올릴 단서만 적고, answer에는 채점용 핵심 정답을 간결하게 적으세요.
+4. concepts: 핵심 용어 정의 및 성립 조건(밑·진수·정의역 등).
+5. formulas: 핵심 공식·정리, 유도 첫 줄 힌트(first_step_hint), 자주 틀리는 예외(common_trap).
+6. graphs: 직접 그려봐야 할 함수·도형 개형과 확인 항목(checks: 점근선, 정점, 대칭성 등).
+7. triggers: 교재나 예제 속 핵심 문구/조건(cue)을 봤을 때 바로 떠올려야 할 첫 줄 접근법.
       `.trim();
 
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -609,6 +666,7 @@
           contents: [{ parts: [{ text: prompt }, ...imageParts] }],
           generationConfig: {
             responseMimeType: "application/json",
+            responseSchema: RESPONSE_SCHEMA,
             temperature: 0.2
           }
         })
@@ -619,6 +677,9 @@
         const msg = errBody?.error?.message || `HTTP ${response.status}`;
         if (response.status === 429) {
           throw new Error("무료 API 호출 한도(429)를 초과했어요. 1분 뒤 다시 시도하거나 모델을 flash-lite로 바꿔보세요.");
+        }
+        if (response.status === 400 || response.status === 403) {
+          throw new Error(`API 키 또는 요청 오류(${response.status}): 키가 정확한지 확인해 주세요. (${msg})`);
         }
         throw new Error(`API 오류: ${msg}`);
       }
@@ -631,7 +692,7 @@
       return JSON.parse(cleaned);
     }
 
-    // 6. HTML 이스케이프 & 좌표평면 SVG
+    // 6. HTML 이스케이프 & 고유 ID 좌표평면 SVG
     function esc(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")
@@ -640,15 +701,16 @@
         .replace(/"/g, "&quot;");
     }
 
-    function coordPlaneSVG() {
+    function coordPlaneSVG(index) {
+      const gridId = `smallGrid-${index}`;
       return `
         <svg width="166" height="166" viewBox="0 0 166 166" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <pattern id="smallGrid" width="16.6" height="16.6" patternUnits="userSpaceOnUse">
+            <pattern id="${gridId}" width="16.6" height="16.6" patternUnits="userSpaceOnUse">
               <path d="M 16.6 0 L 0 0 0 16.6" fill="none" stroke="#e2e8f0" stroke-width="0.8"/>
             </pattern>
           </defs>
-          <rect width="166" height="166" fill="url(#smallGrid)" />
+          <rect width="166" height="166" fill="url(#${gridId})" />
           <line x1="8" y1="83" x2="158" y2="83" stroke="#334155" stroke-width="1.4" />
           <line x1="83" y1="158" x2="83" y2="8" stroke="#334155" stroke-width="1.4" />
           <polygon points="158,83 152,80 152,86" fill="#334155" />
@@ -679,12 +741,24 @@
         </div>
       `;
 
+      const hasAny =
+        (data.concepts && data.concepts.length) ||
+        (data.formulas && data.formulas.length) ||
+        (data.graphs && data.graphs.length) ||
+        (data.triggers && data.triggers.length);
+
+      if (!hasAny) {
+        html += `<div class="empty-box">선택한 페이지에서 추출할 수학 개념·공식이 없어요. 본문 페이지를 선택해 다시 시도해 주세요.</div>`;
+      }
+
       // Block 1: 개념·조건
       if (data.concepts && data.concepts.length > 0) {
         html += `<div class="ws-section"><h3 class="ws-section-title">1. 개념 · 필수 조건</h3>`;
         data.concepts.forEach((c, i) => {
-          const title = currentStage === 3 ? `개념 ${i + 1} (${esc(c.title).slice(0, 6)}...)` : esc(c.title);
-          const pill = currentStage <= 2 && c.condition_count ? `<span class="ws-pill">체크포인트 ${esc(c.condition_count)}개</span>` : "";
+          const title = currentStage === 3 ? `핵심 개념 ${i + 1}` : esc(c.title);
+          const pill = currentStage <= 2 && c.condition_count > 0
+            ? `<span class="ws-pill">체크포인트 ${esc(c.condition_count)}개</span>`
+            : `<span class="ws-pill">정의 & 조건</span>`;
           const hint = currentStage === 1 && c.hint ? `<div class="ws-hint">💡 힌트: ${esc(c.hint)}</div>` : "";
           html += `
             <div class="ws-card">
@@ -725,14 +799,16 @@
         html += `<div class="ws-section"><h3 class="ws-section-title">3. 그래프 개형 · 특징</h3>`;
         data.graphs.forEach((g, i) => {
           const title = currentStage === 3 ? `핵심 그래프 ${i + 1}` : esc(g.title);
-          const checks = (g.checks || []).map(ch => `<li>□ ${currentStage === 3 ? "특징 기록:" : esc(ch) + ":"}</li>`).join("");
+          const checks = (g.checks || []).map(ch =>
+            `<li>□ ${currentStage === 3 ? "특징 기록:" : esc(ch) + ":"}</li>`
+          ).join("");
           const hint = currentStage === 1 && g.hint ? `<div class="ws-hint">💡 힌트: ${esc(g.hint)}</div>` : "";
           html += `
             <div class="ws-card">
               <div class="ws-card-head"><span>${title}</span><span class="ws-pill">직접 작도</span></div>
               ${hint}
               <div class="graph-grid">
-                <div class="coord-box">${coordPlaneSVG()}</div>
+                <div class="coord-box">${coordPlaneSVG(i)}</div>
                 <ul class="check-list">${checks || "<li>□ 주요 특징 기록:</li>"}</ul>
               </div>
               <div class="answer-box"><strong>[정답]</strong> ${esc(g.answer)}</div>
@@ -757,7 +833,9 @@
               <tbody>
         `;
         data.triggers.forEach((t) => {
-          const hint = currentStage === 1 && t.hint ? `<div style="font-size:0.78rem;color:#64748b;margin-top:6px;">💡 ${esc(t.hint)}</div>` : "";
+          const hint = currentStage === 1 && t.hint
+            ? `<div style="font-size:0.78rem;color:#64748b;margin-top:6px;">💡 ${esc(t.hint)}</div>`
+            : "";
           html += `
             <tr>
               <td>${esc(t.cue)}${hint}</td>
@@ -774,7 +852,6 @@
       el.worksheet.classList.toggle("show-answers", showAnswers);
       el.resultSection.style.display = "block";
 
-      // KaTeX 수식 렌더링
       if (window.renderMathInElement) {
         renderMathInElement(el.worksheet, {
           delimiters: [
@@ -788,7 +865,7 @@
 
     // 8. 생성 버튼 실행
     el.generateBtn.addEventListener("click", async () => {
-      const apiKey = el.apiKey.value.trim() || localStorage.getItem(STORAGE_KEY) || "";
+      const apiKey = el.apiKey.value.trim() || localStorage.getItem(KEYS.API) || "";
       if (!apiKey) return setStatus("먼저 1번에서 Gemini API 키를 입력해 주세요.", true);
       if (!loadedPdf) return setStatus("먼저 2번에서 수학 교재 PDF를 선택해 주세요.", true);
 
@@ -798,7 +875,7 @@
         return setStatus(`페이지 범위를 올바르게 입력해 주세요. (1 ~ ${loadedPdf.numPages})`, true);
       }
       if (end - start + 1 > 8) {
-        return setStatus("모바일 메모리와 API 한도를 위해 한 번에 최대 8페이지 이하로 선택해 주세요.", true);
+        return setStatus("모바일 메모리와 무료 API 한도를 위해 한 번에 최대 8페이지 이하로 선택해 주세요.", true);
       }
 
       el.generateBtn.disabled = true;
@@ -806,8 +883,11 @@
         const images = await renderPagesToImages(start, end);
         setStatus("Gemini AI가 교재 핵심 개념·공식·그래프를 분석 중이에요...");
         const data = await analyzeWithGemini(apiKey, el.modelSelect.value, images);
+
         lastData = data;
         lastRangeText = `p.${start} ~ p.${end}`;
+        localStorage.setItem(KEYS.CACHE, JSON.stringify({ data: lastData, rangeText: lastRangeText }));
+
         renderWorksheet(lastData, lastRangeText);
         setStatus("생성 완료! 아래에서 회독을 바꾸거나 PDF로 저장하세요.");
         el.resultSection.scrollIntoView({ behavior: "smooth" });
@@ -817,6 +897,18 @@
       } finally {
         el.generateBtn.disabled = false;
       }
+    });
+
+    // 9. 페이지 로드 완료 시 마지막 생성 양식 자동 복구 (KaTeX 로드 보장)
+    window.addEventListener("load", () => {
+      try {
+        const cached = JSON.parse(localStorage.getItem(KEYS.CACHE) || "null");
+        if (cached && cached.data) {
+          lastData = cached.data;
+          lastRangeText = cached.rangeText || "";
+          renderWorksheet(lastData, lastRangeText);
+        }
+      } catch (_) {}
     });
   </script>
 </body>
