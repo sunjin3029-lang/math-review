@@ -329,7 +329,7 @@
   <div class="container">
     <header class="no-print">
       <h1>📐 수학 반백지 복습 생성기</h1>
-      <p>교재 PDF 진도 페이지를 분석해 1~3회독 맞춤 필기 양식을 만들어요.</p>
+      <p>교재 PDF에서 원하는 페이지만 골라 1~3회독 맞춤 필기 양식을 만들어요.</p>
     </header>
 
     <div class="notice no-print">
@@ -363,24 +363,19 @@
       </div>
     </section>
 
-    <!-- 2. PDF 업로드 및 진도 선택 -->
+    <!-- 2. PDF 업로드 및 원하는 페이지 선택 -->
     <section class="panel no-print">
       <h2>2. 교재 PDF & 오늘 진도</h2>
       <label for="pdfFile">수학 교재 PDF 선택</label>
       <input id="pdfFile" type="file" accept="application/pdf" style="margin-bottom: 10px;" />
       <div id="pdfInfo" style="font-size: 0.84rem; color: var(--muted); margin-bottom: 10px;">
-        파일을 선택하면 전체 페이지 수가 표시돼요. (1회 1~6페이지 권장)
+        파일을 선택하면 전체 페이지 수가 표시돼요. (1회 1~6페이지 권장, 최대 8페이지)
       </div>
 
-      <div class="row">
-        <div>
-          <label for="startPage">시작 페이지</label>
-          <input id="startPage" type="number" min="1" value="1" />
-        </div>
-        <div>
-          <label for="endPage">끝 페이지</label>
-          <input id="endPage" type="number" min="1" value="1" />
-        </div>
+      <label for="pageSpec">추출할 페이지 (쉼표·하이픈으로 자유 선택)</label>
+      <input id="pageSpec" type="text" placeholder="예: 18, 19, 21 또는 18-19, 24" value="1" />
+      <div style="font-size: 0.78rem; color: var(--muted); margin-top: 6px;">
+        예: <code>18, 20, 23</code>(낱장) · <code>18-20</code>(연속) · <code>18-19, 22</code>(혼합) — 중복은 자동 정리돼요.
       </div>
     </section>
 
@@ -454,8 +449,7 @@
       modelInfo: document.getElementById("modelInfo"),
       pdfFile: document.getElementById("pdfFile"),
       pdfInfo: document.getElementById("pdfInfo"),
-      startPage: document.getElementById("startPage"),
-      endPage: document.getElementById("endPage"),
+      pageSpec: document.getElementById("pageSpec"),
       generateBtn: document.getElementById("generateBtn"),
       statusText: document.getElementById("statusText"),
       resultSection: document.getElementById("resultSection"),
@@ -670,24 +664,60 @@
         const buffer = await file.arrayBuffer();
         loadedPdf = await pdfjsLib.getDocument({ data: buffer }).promise;
         el.pdfInfo.textContent = `불러옴: ${file.name} (총 ${loadedPdf.numPages}페이지)`;
-        el.startPage.max = loadedPdf.numPages;
-        el.endPage.max = loadedPdf.numPages;
-        el.startPage.value = 1;
-        el.endPage.value = Math.min(3, loadedPdf.numPages);
-        setStatus("PDF 준비 완료! 분석할 페이지 범위를 확인해 주세요.");
+        if (!el.pageSpec.value.trim()) {
+          el.pageSpec.value = loadedPdf.numPages >= 3 ? "1-3" : "1";
+        }
+        setStatus("PDF 준비 완료! 추출할 페이지를 예: 18, 19, 21처럼 입력해 주세요.");
       } catch (err) {
         loadedPdf = null;
         setStatus("PDF를 읽지 못했어요: " + err.message, true);
       }
     });
 
+    // 페이지 문자열 파싱 (예: "18, 19, 21" 또는 "18-19, 24")
+    function parsePageSpec(spec, maxPages) {
+      const raw = String(spec || "").trim();
+      if (!raw) throw new Error("추출할 페이지를 입력해 주세요. (예: 18, 19, 21)");
+
+      const tokens = raw.split(/[,，\s]+/).filter(Boolean);
+      const pageSet = new Set();
+
+      for (const token of tokens) {
+        if (/^\d+$/.test(token)) {
+          const p = parseInt(token, 10);
+          if (p < 1 || p > maxPages) {
+            throw new Error(`페이지 번호(${p})가 범위를 벗어났어요. (1 ~ ${maxPages})`);
+          }
+          pageSet.add(p);
+        } else if (/^(\d+)\s*-\s*(\d+)$/.test(token)) {
+          const match = token.match(/^(\d+)\s*-\s*(\d+)$/);
+          const a = parseInt(match[1], 10);
+          const b = parseInt(match[2], 10);
+          if (a < 1 || b < 1 || a > maxPages || b > maxPages || a > b) {
+            throw new Error(`잘못된 범위(${token})예요. (1 ~ ${maxPages} 안에서 작은 수-큰 수로 입력)`);
+          }
+          for (let p = a; p <= b; p++) pageSet.add(p);
+        } else {
+          throw new Error(`인식할 수 없는 입력(${token})이 있어요. 예: 18, 19, 21 또는 18-19, 24`);
+        }
+      }
+
+      const pages = Array.from(pageSet).sort((x, y) => x - y);
+      if (!pages.length) throw new Error("선택된 페이지가 없어요.");
+      if (pages.length > 8) {
+        throw new Error(`한 번에 최대 8페이지까지만 선택할 수 있어요. (현재 ${pages.length}페이지 선택됨)`);
+      }
+      return pages;
+    }
+
     // 4. 선택 페이지를 JPEG Base64 이미지로 변환 (폭 제한 + 메모리 해제)
-    async function renderPagesToImages(start, end) {
+    async function renderPagesToImages(pages) {
       const images = [];
       const MAX_WIDTH = 1400;
 
-      for (let p = start; p <= end; p++) {
-        setStatus(`PDF 페이지 이미지 변환 중... (${p - start + 1}/${end - start + 1})`);
+      for (let idx = 0; idx < pages.length; idx++) {
+        const p = pages[idx];
+        setStatus(`PDF 페이지 이미지 변환 중... (p.${p} · ${idx + 1}/${pages.length})`);
         const page = await loadedPdf.getPage(p);
         const baseViewport = page.getViewport({ scale: 1 });
         const scale = Math.min(1.5, MAX_WIDTH / baseViewport.width);
@@ -1011,23 +1041,21 @@
       }
       if (!loadedPdf) return setStatus("먼저 2번에서 수학 교재 PDF를 선택해 주세요.", true);
 
-      const start = parseInt(el.startPage.value, 10);
-      const end = parseInt(el.endPage.value, 10);
-      if (isNaN(start) || isNaN(end) || start < 1 || end < start || end > loadedPdf.numPages) {
-        return setStatus(`페이지 범위를 올바르게 입력해 주세요. (1 ~ ${loadedPdf.numPages})`, true);
-      }
-      if (end - start + 1 > 8) {
-        return setStatus("모바일 메모리와 무료 API 한도를 위해 한 번에 최대 8페이지 이하로 선택해 주세요.", true);
+      let pages;
+      try {
+        pages = parsePageSpec(el.pageSpec.value, loadedPdf.numPages);
+      } catch (err) {
+        return setStatus(err.message, true);
       }
 
       el.generateBtn.disabled = true;
       try {
-        const images = await renderPagesToImages(start, end);
+        const images = await renderPagesToImages(pages);
         setStatus("Gemini AI가 교재 핵심 개념·공식·그래프를 분석 중이에요...");
         const data = await analyzeWithGemini(apiKey, el.modelSelect.value, images);
 
         lastData = data;
-        lastRangeText = `p.${start} ~ p.${end}`;
+        lastRangeText = `p.${pages.join(", ")}`;
         localStorage.setItem(KEYS.CACHE, JSON.stringify({ data: lastData, rangeText: lastRangeText }));
 
         renderWorksheet(lastData, lastRangeText);
