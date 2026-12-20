@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>수학 반백지 복습 생성기</title>
+
+  <!-- PDF.js & KaTeX CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    header {
+      margin-bottom: 16px;
+    }
+    header h1 {
+      margin: 0 0 4px;
+      font-size: 1.4rem;
+    }
+    header p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .notice {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.82rem;
+      color: #78350f;
+      margin-bottom: 16px;
+    }
+    .notice strong { color: #451a03; }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-no { background: #fee2e2; color: #991b1b; }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    input[type="password"],
+    input[type="text"],
+    input[type="number"],
+    input[type="file"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .row > * { flex: 1; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; padding: 13px; font-size: 1rem; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+    .btn-sub { background: #e2e8f0; color: var(--text); flex: 0 0 auto; }
+    .btn-danger { background: #fee2e2; color: var(--danger); flex: 0 0 auto; }
+    .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .stage-btn {
+      padding: 10px 6px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      cursor: pointer;
+      text-align: center;
+    }
+    .stage-btn strong { display: block; font-size: 0.9rem; }
+    .stage-btn span { font-size: 0.75rem; color: var(--muted); }
+    .stage-btn.active {
+      border-color: var(--primary);
+      background: #eff6ff;
+      color: var(--primary-dark);
+    }
+
+    .status {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--primary-dark);
+      min-height: 1.3em;
+    }
+    .status.error { color: var(--danger); }
+
+    /* 생성된 학습지 영역 */
+    #resultSection { display: none; margin-top: 20px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    .toolbar .btn { font-size: 0.85rem; padding: 8px 12px; }
+
+    .worksheet {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 24px 20px;
+    }
+
+    .ws-header {
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ws-title { margin: 0; font-size: 1.3rem; }
+    .ws-meta { font-size: 0.85rem; color: #334155; }
+
+    .ws-section {
+      margin-bottom: 24px;
+    }
+    .ws-section-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      background: #f1f5f9;
+      border-left: 4px solid #0f172a;
+      padding: 6px 10px;
+      margin: 0 0 12px;
+    }
+
+    .ws-card {
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .ws-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .ws-pill {
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid #64748b;
+      border-radius: 999px;
+      padding: 1px 8px;
+      color: #334155;
+      white-space: nowrap;
+    }
+    .ws-hint {
+      font-size: 0.84rem;
+      color: #475569;
+      background: #f8fafc;
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    .write-box {
+      border: 1px dashed #cbd5e1;
+      border-radius: 6px;
+      min-height: 92px;
+      background-image: linear-gradient(to bottom, transparent 27px, #e2e8f0 28px);
+      background-size: 100% 28px;
+      padding: 6px;
+    }
+    .write-box.tall { min-height: 124px; }
+
+    .graph-grid {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 560px) {
+      .graph-grid { grid-template-columns: 1fr; }
+    }
+    .coord-box {
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      background: #fff;
+      padding: 4px;
+      display: flex;
+      justify-content: center;
+    }
+    .check-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 0.86rem;
+    }
+    .check-list li {
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px dotted #cbd5e1;
+    }
+
+    .trigger-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    .trigger-table th, .trigger-table td {
+      border: 1px solid #94a3b8;
+      padding: 10px;
+      vertical-align: top;
+    }
+    .trigger-table th {
+      background: #f8fafc;
+      text-align: left;
+    }
+    .trigger-table td:first-child { width: 42%; font-weight: 600; }
+    .trigger-table td:last-child { height: 64px; }
+
+    .answer-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #fef2f2;
+      border-left: 3px solid #dc2626;
+      font-size: 0.83rem;
+      color: #7f1d1d;
+      display: none;
+    }
+    .show-answers .answer-box { display: block; }
+
+    /* 인쇄 / PDF 저장 전용 스타일 */
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      body { background: #fff; padding: 0; }
+      .no-print { display: none !important; }
+      .container { max-width: 100%; padding: 0; }
+      #resultSection { display: block !important; margin: 0; }
+      .worksheet { border: none; padding: 0; border-radius: 0; }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .graph-grid { grid-template-columns: 180px 1fr !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="no-print">
+      <h1>📐 수학 반백지 복습 생성기</h1>
+      <p>교재 PDF 진도 페이지를 분석해 1~3회독 맞춤 필기 양식을 만들어요.</p>
+    </header>
+
+    <div class="notice no-print">
+      <strong>⚠️ 무료 API & 데이터 안내:</strong>
+      입력한 API 키는 <strong>이 기기 브라우저에만 저장</strong>되며 외부로 공개되지 않아요.
+      선택한 PDF 페이지는 분석을 위해 <strong>Google Gemini API 서버로 전송</strong>되며, 무료 티어는 일일/분당 호출 제한이 있고 입력 데이터가 모델 개선에 사용될 수 있어요.
+    </div>
+
+    <!-- 1. API 설정 -->
+    <section class="panel no-print">
+      <h2>
+        1. Gemini API 설정
+        <span id="keyStatus" class="badge badge-no">키 미등록</span>
+      </h2>
+      <label for="apiKey">Google AI Studio API 키</label>
+      <div class="row" style="margin-bottom: 10px;">
+        <input id="apiKey" type="password" placeholder="AIza... 키를 입력하세요" autocomplete="off" />
+        <button id="saveKeyBtn" class="btn btn-sub" type="button">저장</button>
+        <button id="clearKeyBtn" class="btn btn-danger" type="button">삭제</button>
+      </div>
+
+      <label for="modelSelect">사용 모델 (한도 초과 시 변경)</label>
+      <select id="modelSelect">
+        <option value="gemini-2.5-flash" selected>gemini-2.5-flash (추천 · 정확도/속도 균형)</option>
+        <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (빠름 · 무료 한도 넉넉)</option>
+        <option value="gemini-2.0-flash">gemini-2.0-flash (대체 모델)</option>
+      </select>
+    </section>
+
+    <!-- 2. PDF 업로드 및 진도 선택 -->
+    <section class="panel no-print">
+      <h2>2. 교재 PDF & 오늘 진도</h2>
+      <label for="pdfFile">수학 교재 PDF 선택</label>
+      <input id="pdfFile" type="file" accept="application/pdf" style="margin-bottom: 10px;" />
+      <div id="pdfInfo" style="font-size: 0.84rem; color: var(--muted); margin-bottom: 10px;">
+        파일을 선택하면 전체 페이지 수가 표시돼요. (1회 1~6페이지 권장)
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="startPage">시작 페이지</label>
+          <input id="startPage" type="number" min="1" value="1" />
+        </div>
+        <div>
+          <label for="endPage">끝 페이지</label>
+          <input id="endPage" type="number" min="1" value="1" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 회독 수준 선택 -->
+    <section class="panel no-print">
+      <h2>3. 기본 힌트 수준 (생성 후에도 전환 가능)</h2>
+      <div class="stage-grid" id="stageSelector">
+        <button type="button" class="stage-btn active" data-stage="1">
+          <strong>1회독 (가이드)</strong>
+          <span>소제목+조건 수+힌트</span>
+        </button>
+        <button type="button" class="stage-btn" data-stage="2">
+          <strong>2회독 (반백지)</strong>
+          <span>소제목+체크 개수만</span>
+        </button>
+        <button type="button" class="stage-btn" data-stage="3">
+          <strong>3회독 (백지형)</strong>
+          <span>최소 프레임·자유 인출</span>
+        </button>
+      </div>
+
+      <div style="margin-top: 14px;">
+        <button id="generateBtn" class="btn btn-primary" type="button">반백지 양식 생성하기</button>
+        <div id="statusText" class="status"></div>
+      </div>
+    </section>
+
+    <!-- 결과 학습지 -->
+    <section id="resultSection">
+      <div class="toolbar no-print">
+        <button type="button" class="btn btn-outline stage-switch" data-stage="1">1회독</button>
+        <button type="button" class="btn btn-outline stage-switch" data-stage="2">2회독</button>
+        <button type="button" class="btn btn-outline stage-switch" data-stage="3">3회독</button>
+        <button type="button" id="toggleAnswerBtn" class="btn btn-outline">정답 가이드 보기</button>
+        <button type="button" id="printBtn" class="btn btn-primary" style="width:auto; padding:8px 14px; font-size:0.88rem;">
+          🖨️ 인쇄 / PDF 저장
+        </button>
+      </div>
+
+      <article id="worksheet" class="worksheet"></article>
+    </section>
+  </div>
+
+  <script>
+    // PDF.js 워커 설정
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const STORAGE_KEY = "math_review_gemini_api_key";
+    let loadedPdf = null;
+    let currentStage = 1;
+    let lastData = null;
+    let lastRangeText = "";
+    let showAnswers = false;
+
+    const el = {
+      apiKey: document.getElementById("apiKey"),
+      keyStatus: document.getElementById("keyStatus"),
+      saveKeyBtn: document.getElementById("saveKeyBtn"),
+      clearKeyBtn: document.getElementById("clearKeyBtn"),
+      modelSelect: document.getElementById("modelSelect"),
+      pdfFile: document.getElementById("pdfFile"),
+      pdfInfo: document.getElementById("pdfInfo"),
+      startPage: document.getElementById("startPage"),
+      endPage: document.getElementById("endPage"),
+      generateBtn: document.getElementById("generateBtn"),
+      statusText: document.getElementById("statusText"),
+      resultSection: document.getElementById("resultSection"),
+      worksheet: document.getElementById("worksheet"),
+      toggleAnswerBtn: document.getElementById("toggleAnswerBtn"),
+      printBtn: document.getElementById("printBtn")
+    };
+
+    // 1. API 키 로컬 저장/불러오기
+    function refreshKeyUI() {
+      const saved = localStorage.getItem(STORAGE_KEY) || "";
+      el.apiKey.value = saved;
+      if (saved) {
+        el.keyStatus.textContent = "로컬 저장됨";
+        el.keyStatus.className = "badge badge-ok";
+      } else {
+        el.keyStatus.textContent = "키 미등록";
+        el.keyStatus.className = "badge badge-no";
+      }
+    }
+    refreshKeyUI();
+
+    el.saveKeyBtn.addEventListener("click", () => {
+      const key = el.apiKey.value.trim();
+      if (!key) return setStatus("API 키를 먼저 입력해 주세요.", true);
+      localStorage.setItem(STORAGE_KEY, key);
+      refreshKeyUI();
+      setStatus("API 키가 이 브라우저에만 안전하게 저장됐어요.", false);
+    });
+
+    el.clearKeyBtn.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      refreshKeyUI();
+      setStatus("저장된 API 키를 삭제했어요.", false);
+    });
+
+    // 2. 회독 선택 UI
+    function setStage(stage) {
+      currentStage = Number(stage);
+      document.querySelectorAll(".stage-btn, .stage-switch").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.dataset.stage) === currentStage);
+      });
+      if (lastData) renderWorksheet(lastData, lastRangeText);
+    }
+
+    document.querySelectorAll(".stage-btn, .stage-switch").forEach(btn => {
+      btn.addEventListener("click", () => setStage(btn.dataset.stage));
+    });
+
+    el.toggleAnswerBtn.addEventListener("click", () => {
+      showAnswers = !showAnswers;
+      el.worksheet.classList.toggle("show-answers", showAnswers);
+      el.toggleAnswerBtn.classList.toggle("active", showAnswers);
+      el.toggleAnswerBtn.textContent = showAnswers ? "정답 가이드 숨기기" : "정답 가이드 보기";
+    });
+
+    el.printBtn.addEventListener("click", () => window.print());
+
+    function setStatus(msg, isError = false) {
+      el.statusText.textContent = msg;
+      el.statusText.className = isError ? "status error" : "status";
+    }
+
+    // 3. PDF 파일 로드
+    el.pdfFile.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        setStatus("PDF 불러오는 중...");
+        const buffer = await file.arrayBuffer();
+        loadedPdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+        el.pdfInfo.textContent = `불러옴: ${file.name} (총 ${loadedPdf.numPages}페이지)`;
+        el.startPage.max = loadedPdf.numPages;
+        el.endPage.max = loadedPdf.numPages;
+        el.startPage.value = 1;
+        el.endPage.value = Math.min(3, loadedPdf.numPages);
+        setStatus("PDF 준비 완료! 분석할 페이지 범위를 확인해 주세요.");
+      } catch (err) {
+        loadedPdf = null;
+        setStatus("PDF를 읽지 못했어요: " + err.message, true);
+      }
+    });
+
+    // 4. 선택 페이지를 JPEG Base64 이미지로 변환
+    async function renderPagesToImages(start, end) {
+      const images = [];
+      for (let p = start; p <= end; p++) {
+        setStatus(`PDF 페이지 이미지 변환 중... (${p - start + 1}/${end - start + 1})`);
+        const page = await loadedPdf.getPage(p);
+        const viewport = page.getViewport({ scale: 1.5 });
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+        images.push({
+          inline_data: {
+            mime_type: "image/jpeg",
+            data: dataUrl.split(",")[1]
+          }
+        });
+      }
+      return images;
+    }
+
+    // 5. Gemini API 호출
+    async function analyzeWithGemini(apiKey, model, imageParts) {
+      const prompt = `
+당신은 한국 고등학교/수능 수학 전문 교사입니다.
+첨부된 수학 교재 페이지 이미지를 분석하여 학생이 '반백지 복습'을 할 수 있는 구조화된 JSON을 만드세요.
+
+[출력 규칙]
+1. 반드시 순수 JSON만 출력하세요.
+2. 수식은 KaTeX가 인식할 수 있게 인라인 $...$ 형식을 사용하고, JSON 문자열 안의 역슬래시는 반드시 이중 이스케이프(\\\\frac, \\\\sqrt 등) 하세요.
+3. 교재에 실제로 등장하는 내용만 추출하고, 해당 블록에 맞는 내용이 없으면 빈 배열 []로 두세요.
+4. 각 항목은 학생이 스스로 채워야 하므로 hint에는 답을 다 적지 말고 '떠올릴 단서'만 적고, answer에는 채점용 핵심 정답을 간결히 적으세요.
+
+[JSON 스키마]
+{
+  "unit_title": "단원명 또는 핵심 주제",
+  "concepts": [
+    {
+      "title": "개념 또는 성질 소제목",
+      "condition_count": 2,
+      "hint": "1회독용 단서 (예: 밑과 진수의 범위 조건 확인)",
+      "answer": "정답 요약 (정의 및 필수 조건)"
+    }
+  ],
+  "formulas": [
+    {
+      "name": "공식 또는 정리 이름",
+      "first_step_hint": "1회독용 유도 시작 1줄 또는 핵심 변형 힌트",
+      "common_trap": "자주 틀리는 예외/주의점 힌트",
+      "answer": "최종 공식 및 핵심 유도 과정 요약"
+    }
+  ],
+  "graphs": [
+    {
+      "title": "그려야 할 함수/도형 이름 (예: $y=a^x$ 개형 비교)",
+      "checks": ["점근선", "정점(항상 지나는 점)", "증가/감소 조건"],
+      "hint": "1회독용 그래프 핵심 힌트",
+      "answer": "그래프 특징 정답 요약"
+    }
+  ],
+  "triggers": [
+    {
+      "cue": "교재·문제 속 핵심 문구/조건 (예: 모든 실수 $x$에 대해 이차부등식이 항상 성립)",
+      "hint": "1회독용 첫 줄 발상 힌트",
+      "answer": "바로 떠올려야 할 첫 줄 접근법"
+    }
+  ]
+}
+      `.trim();
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, ...imageParts] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.2
+          }
+        })
+      });
+
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        const msg = errBody?.error?.message || `HTTP ${response.status}`;
+        if (response.status === 429) {
+          throw new Error("무료 API 호출 한도(429)를 초과했어요. 1분 뒤 다시 시도하거나 모델을 flash-lite로 바꿔보세요.");
+        }
+        throw new Error(`API 오류: ${msg}`);
+      }
+
+      const json = await response.json();
+      const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error("모델 응답이 비어 있어요. 다른 페이지로 시도해 보세요.");
+
+      const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      return JSON.parse(cleaned);
+    }
+
+    // 6. HTML 이스케이프 & 좌표평면 SVG
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function coordPlaneSVG() {
+      return `
+        <svg width="166" height="166" viewBox="0 0 166 166" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="smallGrid" width="16.6" height="16.6" patternUnits="userSpaceOnUse">
+              <path d="M 16.6 0 L 0 0 0 16.6" fill="none" stroke="#e2e8f0" stroke-width="0.8"/>
+            </pattern>
+          </defs>
+          <rect width="166" height="166" fill="url(#smallGrid)" />
+          <line x1="8" y1="83" x2="158" y2="83" stroke="#334155" stroke-width="1.4" />
+          <line x1="83" y1="158" x2="83" y2="8" stroke="#334155" stroke-width="1.4" />
+          <polygon points="158,83 152,80 152,86" fill="#334155" />
+          <polygon points="83,8 80,14 86,14" fill="#334155" />
+          <text x="150" y="96" font-size="11" fill="#334155" font-style="italic">x</text>
+          <text x="90" y="18" font-size="11" fill="#334155" font-style="italic">y</text>
+          <text x="72" y="95" font-size="10" fill="#64748b">O</text>
+        </svg>
+      `;
+    }
+
+    // 7. 회독별 학습지 렌더링
+    function renderWorksheet(data, rangeText) {
+      const stageLabel = {
+        1: "1회독 (가이드형)",
+        2: "2회독 (반백지형)",
+        3: "3회독 (실전 백지형)"
+      }[currentStage];
+
+      const today = new Date().toLocaleDateString("ko-KR");
+      let html = `
+        <div class="ws-header">
+          <div>
+            <h2 class="ws-title">${esc(data.unit_title || "수학 반백지 복습 시트")}</h2>
+            <div class="ws-meta">진도: ${esc(rangeText)} · 단계: <strong>${stageLabel}</strong></div>
+          </div>
+          <div class="ws-meta">복습일: ${today} / 확인: □</div>
+        </div>
+      `;
+
+      // Block 1: 개념·조건
+      if (data.concepts && data.concepts.length > 0) {
+        html += `<div class="ws-section"><h3 class="ws-section-title">1. 개념 · 필수 조건</h3>`;
+        data.concepts.forEach((c, i) => {
+          const title = currentStage === 3 ? `개념 ${i + 1} (${esc(c.title).slice(0, 6)}...)` : esc(c.title);
+          const pill = currentStage <= 2 && c.condition_count ? `<span class="ws-pill">체크포인트 ${esc(c.condition_count)}개</span>` : "";
+          const hint = currentStage === 1 && c.hint ? `<div class="ws-hint">💡 힌트: ${esc(c.hint)}</div>` : "";
+          html += `
+            <div class="ws-card">
+              <div class="ws-card-head"><span>${title}</span>${pill}</div>
+              ${hint}
+              <div class="write-box"></div>
+              <div class="answer-box"><strong>[정답]</strong> ${esc(c.answer)}</div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+
+      // Block 2: 공식·유도
+      if (data.formulas && data.formulas.length > 0) {
+        html += `<div class="ws-section"><h3 class="ws-section-title">2. 공식 · 유도 · 예외</h3>`;
+        data.formulas.forEach((f, i) => {
+          const title = currentStage === 3 ? `핵심 공식 ${i + 1}` : esc(f.name);
+          const hint = currentStage === 1
+            ? `<div class="ws-hint">💡 유도 시작: ${esc(f.first_step_hint)}<br/>⚠️ 주의점: ${esc(f.common_trap)}</div>`
+            : currentStage === 2
+              ? `<div class="ws-hint">⚠️ 예외/주의 조건도 반드시 함께 적기</div>`
+              : "";
+          html += `
+            <div class="ws-card">
+              <div class="ws-card-head"><span>${title}</span><span class="ws-pill">유도 & 최종식</span></div>
+              ${hint}
+              <div class="write-box tall"></div>
+              <div class="answer-box"><strong>[정답]</strong> ${esc(f.answer)}</div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+
+      // Block 3: 그래프 프레임
+      if (data.graphs && data.graphs.length > 0) {
+        html += `<div class="ws-section"><h3 class="ws-section-title">3. 그래프 개형 · 특징</h3>`;
+        data.graphs.forEach((g, i) => {
+          const title = currentStage === 3 ? `핵심 그래프 ${i + 1}` : esc(g.title);
+          const checks = (g.checks || []).map(ch => `<li>□ ${currentStage === 3 ? "특징 기록:" : esc(ch) + ":"}</li>`).join("");
+          const hint = currentStage === 1 && g.hint ? `<div class="ws-hint">💡 힌트: ${esc(g.hint)}</div>` : "";
+          html += `
+            <div class="ws-card">
+              <div class="ws-card-head"><span>${title}</span><span class="ws-pill">직접 작도</span></div>
+              ${hint}
+              <div class="graph-grid">
+                <div class="coord-box">${coordPlaneSVG()}</div>
+                <ul class="check-list">${checks || "<li>□ 주요 특징 기록:</li>"}</ul>
+              </div>
+              <div class="answer-box"><strong>[정답]</strong> ${esc(g.answer)}</div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+
+      // Block 4: 발상 트리거
+      if (data.triggers && data.triggers.length > 0) {
+        html += `
+          <div class="ws-section">
+            <h3 class="ws-section-title">4. 발상 트리거 (이 조건이 보이면?)</h3>
+            <table class="trigger-table">
+              <thead>
+                <tr>
+                  <th>교재·문제 속 조건</th>
+                  <th>바로 떠올릴 첫 줄 접근법</th>
+                </tr>
+              </thead>
+              <tbody>
+        `;
+        data.triggers.forEach((t) => {
+          const hint = currentStage === 1 && t.hint ? `<div style="font-size:0.78rem;color:#64748b;margin-top:6px;">💡 ${esc(t.hint)}</div>` : "";
+          html += `
+            <tr>
+              <td>${esc(t.cue)}${hint}</td>
+              <td>
+                <div class="answer-box" style="margin-top:0;"><strong>[정답]</strong> ${esc(t.answer)}</div>
+              </td>
+            </tr>
+          `;
+        });
+        html += `</tbody></table></div>`;
+      }
+
+      el.worksheet.innerHTML = html;
+      el.worksheet.classList.toggle("show-answers", showAnswers);
+      el.resultSection.style.display = "block";
+
+      // KaTeX 수식 렌더링
+      if (window.renderMathInElement) {
+        renderMathInElement(el.worksheet, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    }
+
+    // 8. 생성 버튼 실행
+    el.generateBtn.addEventListener("click", async () => {
+      const apiKey = el.apiKey.value.trim() || localStorage.getItem(STORAGE_KEY) || "";
+      if (!apiKey) return setStatus("먼저 1번에서 Gemini API 키를 입력해 주세요.", true);
+      if (!loadedPdf) return setStatus("먼저 2번에서 수학 교재 PDF를 선택해 주세요.", true);
+
+      const start = parseInt(el.startPage.value, 10);
+      const end = parseInt(el.endPage.value, 10);
+      if (isNaN(start) || isNaN(end) || start < 1 || end < start || end > loadedPdf.numPages) {
+        return setStatus(`페이지 범위를 올바르게 입력해 주세요. (1 ~ ${loadedPdf.numPages})`, true);
+      }
+      if (end - start + 1 > 8) {
+        return setStatus("모바일 메모리와 API 한도를 위해 한 번에 최대 8페이지 이하로 선택해 주세요.", true);
+      }
+
+      el.generateBtn.disabled = true;
+      try {
+        const images = await renderPagesToImages(start, end);
+        setStatus("Gemini AI가 교재 핵심 개념·공식·그래프를 분석 중이에요...");
+        const data = await analyzeWithGemini(apiKey, el.modelSelect.value, images);
+        lastData = data;
+        lastRangeText = `p.${start} ~ p.${end}`;
+        renderWorksheet(lastData, lastRangeText);
+        setStatus("생성 완료! 아래에서 회독을 바꾸거나 PDF로 저장하세요.");
+        el.resultSection.scrollIntoView({ behavior: "smooth" });
+      } catch (err) {
+        console.error(err);
+        setStatus(err.message || "생성 중 오류가 발생했어요.", true);
+      } finally {
+        el.generateBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
